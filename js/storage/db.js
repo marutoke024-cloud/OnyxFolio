@@ -85,6 +85,28 @@ export async function getAllImages() {
   const s = await tx('images');
   return done(s.getAll());
 }
+/** Image totals per folder, read from index keys only. Never materialises the
+ *  records, so no Blob is opened — getAllImages() on a large library opens
+ *  thousands at once, which can take the whole browser down. */
+export async function getImageCounts() {
+  const s = await tx('images');
+  const idx = s.index('folderId');
+  const totalReq = done(s.count());
+  const counts = new Map();
+  await new Promise((res, rej) => {
+    const req = idx.openKeyCursor(null, 'nextunique');
+    req.onerror = () => rej(req.error);
+    const pending = [];
+    req.onsuccess = () => {
+      const c = req.result;
+      if (!c) { Promise.all(pending).then(res, rej); return; }
+      const key = c.key;
+      pending.push(done(idx.count(key)).then((n) => { counts.set(key, n); }));
+      c.continue();
+    };
+  });
+  return { total: await totalReq, counts };
+}
 export async function getImage(id) {
   const s = await tx('images');
   return done(s.get(id));

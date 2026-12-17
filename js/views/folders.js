@@ -2,7 +2,7 @@
 import { h, isTouch, toast, matchesSearch, confirmModal, openModal, closeModal } from '../lib/dom.js';
 import { ico } from '../lib/icons.js';
 import { buildTopbar } from '../lib/chrome.js';
-import { getFolders, addFolder, updateFolder, deleteFolder, getAllImages } from '../storage/db.js';
+import { getFolders, addFolder, updateFolder, deleteFolder, getImageCounts } from '../storage/db.js';
 import { FOLDER_DESIGNS, folderIconFile, seedDesigns, SEED_EXCLUDE } from '../lib/folderDesigns.js';
 import { isPrivate } from '../lib/private.js';
 
@@ -21,8 +21,8 @@ export async function mount(root, params, ctx) {
   const designNames = new Set(FOLDER_DESIGNS.map((d) => d.name));
   const untouched = folders.length > 0 && folders.every((f) => designNames.has(f.name) || LEGACY.includes(f.name));
   const storedV = +(localStorage.getItem('onyx-seed-v') || 0);
-  const allImgs = await getAllImages();
-  if (!folders.length || (untouched && storedV < SEED_V && allImgs.length === 0)) {
+  const imageStats = await getImageCounts();
+  if (!folders.length || (untouched && storedV < SEED_V && imageStats.total === 0)) {
     for (const f of folders) await deleteFolder(f.id);
     for (const d of seedDesigns(72)) await addFolder(d.name, d.file);
     localStorage.setItem('onyx-seed-v', String(SEED_V));
@@ -31,8 +31,7 @@ export async function mount(root, params, ctx) {
     // surgically drop excluded design folders that are still around and empty
     // (works even when other folders hold images, so the deletion always sticks)
     const exclude = new Set(SEED_EXCLUDE);
-    const withImages = new Set(allImgs.map((im) => im.folderId));
-    const stale = folders.filter((f) => exclude.has(f.name) && !withImages.has(f.id));
+    const stale = folders.filter((f) => exclude.has(f.name) && !imageStats.counts.has(f.id));
     if (stale.length) { for (const f of stale) await deleteFolder(f.id); folders = await getFolders(); }
   }
 

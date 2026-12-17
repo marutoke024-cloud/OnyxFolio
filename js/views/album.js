@@ -4,7 +4,7 @@
 import { h, isTouch, toast, confirmModal, openModal, closeModal, qsa, rand } from '../lib/dom.js';
 import { ico, icons } from '../lib/icons.js';
 import { buildTopbar } from '../lib/chrome.js';
-import { getFolder, getFolders, getImages, getAllImages, addImage, updateImage, deleteImage, blobURL, revokeURL } from '../storage/db.js';
+import { getFolder, getFolders, getImages, getImageCounts, addImage, updateImage, deleteImage, blobURL, revokeURL } from '../storage/db.js';
 import { fileToImageRecord, blobToImageRecord } from '../lib/image.js';
 import { imageFileFromPasteEvent, readClipboardImageFile } from '../lib/clipboard.js';
 import { paintStrokes, drawStroke, flattenMarkup, DIM_PLATE } from '../lib/markup.js';
@@ -667,9 +667,7 @@ export async function mount(root, params, ctx) {
     const im = images[lbIndex]; if (!im) return;
     if (!(im.markup || []).length && !imDim()) { toast('この画像にはまだ加筆がありません。'); return; }
 
-    const [allFolders, allImgs] = await Promise.all([getFolders(), getAllImages()]);
-    const counts = new Map();
-    allImgs.forEach((x) => counts.set(x.folderId, (counts.get(x.folderId) || 0) + 1));
+    const [allFolders, { counts }] = await Promise.all([getFolders(), getImageCounts()]);
     // same visibility rule the Folders view uses — private folders must not surface
     // (by name or by count) while private mode is off
     const priv = isPrivate();
