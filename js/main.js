@@ -20,15 +20,8 @@ const ROUTES = [
   { re: /^\/portfolio\/([^/]+)$/, name: 'portfolio', params: (m) => ({ id: m[1] }) },
 ];
 
-// Brave on Windows crashes on in-app view changes when running as an installed app
-// window (a normal tab is fine). In that mode keep the route in memory instead of
-// rewriting the URL, and swap views without the cross-fade.
-const inAppWindow = matchMedia('(display-mode: standalone)').matches
-  && /Windows/.test(navigator.userAgent);
-let memRoute = location.hash;
-
 function parseHash() {
-  const raw = (inAppWindow ? memRoute : location.hash).replace(/^#/, '') || '/';
+  const raw = location.hash.replace(/^#/, '') || '/';
   for (const r of ROUTES) {
     const m = raw.match(r.re);
     if (m) return { name: r.name, params: r.params(m) };
@@ -39,7 +32,6 @@ function parseHash() {
 /** Programmatic navigation used everywhere instead of touching location directly. */
 export function nav(path) {
   const target = '#' + (path.startsWith('/') ? path : '/' + path);
-  if (inAppWindow) { memRoute = target; handleRoute(); return; }
   if (location.hash === target) handleRoute();   // re-render same route
   else location.hash = target;
 }
@@ -73,11 +65,8 @@ async function handleRoute() {
   // Cross-fade in. rAF gives a clean transition, but it is throttled/paused when
   // the tab is backgrounded, so a timeout fallback guarantees the view is shown.
   const activate = () => el.classList.add('is-active');
-  if (inAppWindow) { el.style.transition = 'none'; activate(); }
-  else {
-    requestAnimationFrame(() => requestAnimationFrame(activate));
-    setTimeout(activate, 80);
-  }
+  requestAnimationFrame(() => requestAnimationFrame(activate));
+  setTimeout(activate, 80);
 
   const outgoing = current;
   current = { name, instance, el };
@@ -88,8 +77,7 @@ async function handleRoute() {
       try { outgoing.instance?.destroy?.(); } catch {}
       outgoing.el.remove();
     };
-    if (inAppWindow) cleanup();
-    else setTimeout(cleanup, 650);   // matches --dur
+    setTimeout(cleanup, 650);   // matches --dur
   }
 }
 
